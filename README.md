@@ -8,6 +8,24 @@ A skill for Claude Code and Codex. It finds counterexamples in your core logic w
 
 The hardest code to test is the concurrent core and the small decisions everything else relies on. The concurrent core is the code where things happen at the same time: locks, background processes, retries, restarts. A bug there shows up only under a rare ordering of events, and tests rarely hit that ordering.
 
+For example, a lock with an expiry can let an old write in after a new one:
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant A as Run A
+    participant L as Lock (with expiry)
+    participant B as Run B
+    participant S as Store
+    A->>L: take the lock (token 1)
+    Note over A: A pauses (slow disk, GC, ...)
+    Note over L: the lock expires
+    B->>L: take the lock (token 2)
+    B->>S: write with token 2
+    A->>S: write with token 1
+    Note over S: The old write gets in after the new one.<br/>Tests rarely hit this ordering.<br/>The model check finds it in seconds.
+```
+
 Formal methods search those orderings by machine. A model checker visits every ordering within a small range. A proof assistant proves a statement for every input. Their output is hard to read, though. It is a long trace of states, or a proof script.
 
 This skill has the AI agent do the formal work for you. The agent writes the model, runs the checkers, and reproduces each counterexample as a test on a copy of your code. Then it writes a short report in your language. The report says whether there is a hole, tells each counterexample as a step-by-step story, explains each proof without formulas, and says how sure each result is. You do not need to know TLA+ or Lean to act on it.
@@ -49,38 +67,20 @@ TLA+ and Lean model the logic, not a programming language, so the checks themsel
 
 ```mermaid
 flowchart LR
-  subgraph T["Your repository (read-only)"]
-    direction TB
-    DOC[Design docs and contracts]
-    CODE[Code]
-  end
-  AI["AI agent<br/>(follows the skill)"]
-  subgraph W["Work folder (outside your repository; the only place written)"]
-    direction LR
-    SPEC["TLA+ model"]
-    LEAN["Lean decision<br/>and theorems"]
-    subgraph C["Containers (Docker, no network)"]
-      direction TB
-      TLC["TLC<br/>checks every state"]
-      LK["Lean and lake<br/>proofs and search"]
-    end
-    CE["Counterexample traces<br/>and proofs"]
-    REPRO["Reproduce on a<br/>copy of the code"]
-    REP["Report<br/>(plain words)"]
-    SPEC --> TLC
-    LEAN --> LK
-    TLC --> CE
-    LK --> CE
-    CE --> REPRO
-    REPRO --> REP
-  end
-  U([You])
-  T -->|read properties and rules| AI
-  AI -->|write| SPEC
-  AI -->|write| LEAN
-  REP -->|explain| U
-  T <-.-|"you decide what to add<br/>(property-based tests, a model fix)"| U
+    Q{"Is this a stable<br/>core of concurrency<br/>or a pure decision?"}
+    Q -- "no" --> PT["Use property-based<br/>tests instead"]
+    Q -- "yes" --> M["Model it, then check<br/>every ordering<br/>(outside your repo)"]
+    M --> R["Replay each<br/>counterexample<br/>on a copy of your code"]
+    R --> E["Explain to you<br/>in plain words:<br/>what broke, why,<br/>how sure we are"]
+    classDef stop fill:#f6f8fa,stroke:#8c959f,color:#24292f
+    classDef step fill:#ddf4ff,stroke:#0969da,color:#0a3069
+    classDef out fill:#dafbe1,stroke:#1a7f37,color:#0f5323
+    class PT stop
+    class M,R step
+    class E out
 ```
+
+Your repository is only read. The models, the containers, and the report live in a work folder outside it, and the containers run with the network off.
 
 ## Use it on your repository by asking the agent in plain words
 
@@ -101,25 +101,19 @@ There are no measured figures yet for the time or tokens a run on your own code 
 
 The model is the agent's reading of your design and code. Step 5 checks that reading against your real code. A counterexample that does not reproduce on the real code is reported as such, not as a bug.
 
-## On a real codebase, every counterexample it found was a real bug
+## It has found real bugs in a real codebase
 
-We used the skill on one codebase so far, our own automation tool. It is a Go program that moves jobs through a series of steps and starts agent processes. The counts of counterexamples and fixes are exact. The state counts and the line count are rounded.
+So far we have used the skill on one codebase: our own Go tool that moves jobs through a series of steps and runs agent processes.
 
-**TLA+ found 7 counterexamples in how jobs move between steps and in the process runner, and all 7 reproduced on the real code.** They were:
+| Where | What it found |
+|---|---|
+| How jobs move between steps, and the process runner (TLA+) | Several counterexamples, all reproduced on the real code |
+| Pure decisions (Lean) | Several counterexamples, all reproduced on the real code |
+| After the fixes | The checks caught each fix when we undid it |
 
-- A counting mismatch made a job stop with no error and no message.
-- A batch of jobs closed while some of its jobs were still open.
-- A person's answer to a question was lost when a different step moved forward.
-- Code was pushed without passing the checks.
-- Closing a job left the smaller jobs inside it open.
-- Redoing a job's design skipped the review.
-- After a pull request, no job was created to bring in changes from the main branch.
+The bugs were the kind that shows up only in rare orderings, such as a job stopping without telling anyone, or a person's answer getting lost.
 
-**Lean found 4 counterexamples in pure decisions, plus 1 count that changed with the order of its inputs, and all 5 reproduced on the real code.** In one, redoing a design treated a part with the same name as already built. In another, two empty changes let a pull request through. For "never finishes" and "stops with no message", an exhaustive search of about 170,000 states, with paths up to 174 steps long, found no counterexample.
-
-**After the fixes, the checks caught every reverted fix.** We fixed 12 problems, and the model passed with about 2.25 million states. We then undid the fixes one at a time in 17 variants, and the checks caught all 17. The current model passes with about 1.34 million states and 19 properties.
-
-**A model per fix did not pay off.** Earlier, we added a model for each fix. The models grew to 9, and the Lean proofs to about 8,500 lines, and keeping them up cost more than the fixes. That is why the skill checks fit first and keeps one model for the concurrent core.
+We also learned what not to do. Writing a new model for every fix cost more to maintain than the fixes were worth. That is why the skill first checks whether formal methods fit, and keeps one model for the concurrent core.
 
 **The example in this repository** is a lock with fencing tokens (`plugins/formal-counterexample-hunt/examples/lane-fencing/`).
 
@@ -180,4 +174,4 @@ The agent uses these tools itself. You need them only to run the example or to d
 | `tools/lean.sh <Lean folder> [build \| exe <name> \| clean]` | Runs lake in the container, or on your machine with `FCH_LEAN=local` |
 | `tools/run-examples.sh` | Runs the example and checks the outcomes |
 
-The agent's steps are in [SKILL.md](plugins/formal-counterexample-hunt/skills/formal-counterexample-hunt/SKILL.md). Rules for changing this repository are in [AGENTS.md](AGENTS.md).
+The agent's steps are in [SKILL.md](plugins/formal-counterexample-hunt/skills/formal-counterexample-hunt/SKILL.md). Rules for changing this repository are in [AGENTS.md](AGENTS.md) (in Japanese).
