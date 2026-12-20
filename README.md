@@ -8,6 +8,24 @@ A skill for Claude Code and Codex. It finds counterexamples in your core logic w
 
 The hardest code to test is the concurrent core and the small decisions everything else relies on. The concurrent core is the code where things happen at the same time: locks, background processes, retries, restarts. A bug there shows up only under a rare ordering of events, and tests rarely hit that ordering.
 
+For example, a lock with an expiry can let an old write in after a new one:
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant A as Run A
+    participant L as Lock (with expiry)
+    participant B as Run B
+    participant S as Store
+    A->>L: take the lock (token 1)
+    Note over A: A pauses (slow disk, GC, ...)
+    Note over L: the lock expires
+    B->>L: take the lock (token 2)
+    B->>S: write with token 2
+    A->>S: write with token 1
+    Note over S: The old write gets in after the new one.<br/>Tests rarely hit this ordering.<br/>The model check finds it in seconds.
+```
+
 Formal methods search those orderings by machine. A model checker visits every ordering within a small range. A proof assistant proves a statement for every input. Their output is hard to read, though. It is a long trace of states, or a proof script.
 
 This skill has the AI agent do the formal work for you. The agent writes the model, runs the checkers, and reproduces each counterexample as a test on a copy of your code. Then it writes a short report in your language. The report says whether there is a hole, tells each counterexample as a step-by-step story, explains each proof without formulas, and says how sure each result is. You do not need to know TLA+ or Lean to act on it.
@@ -49,38 +67,20 @@ TLA+ and Lean model the logic, not a programming language, so the checks themsel
 
 ```mermaid
 flowchart LR
-  subgraph T["Your repository (read-only)"]
-    direction TB
-    DOC[Design docs and contracts]
-    CODE[Code]
-  end
-  AI["AI agent<br/>(follows the skill)"]
-  subgraph W["Work folder (outside your repository; the only place written)"]
-    direction LR
-    SPEC["TLA+ model"]
-    LEAN["Lean decision<br/>and theorems"]
-    subgraph C["Containers (Docker, no network)"]
-      direction TB
-      TLC["TLC<br/>checks every state"]
-      LK["Lean and lake<br/>proofs and search"]
-    end
-    CE["Counterexample traces<br/>and proofs"]
-    REPRO["Reproduce on a<br/>copy of the code"]
-    REP["Report<br/>(plain words)"]
-    SPEC --> TLC
-    LEAN --> LK
-    TLC --> CE
-    LK --> CE
-    CE --> REPRO
-    REPRO --> REP
-  end
-  U([You])
-  T -->|read properties and rules| AI
-  AI -->|write| SPEC
-  AI -->|write| LEAN
-  REP -->|explain| U
-  T <-.-|"you decide what to add<br/>(property-based tests, a model fix)"| U
+    Q{"Is this a stable<br/>core of concurrency<br/>or a pure decision?"}
+    Q -- "no" --> PT["Use property-based<br/>tests instead"]
+    Q -- "yes" --> M["Model it, then check<br/>every ordering<br/>(outside your repo)"]
+    M --> R["Replay each<br/>counterexample<br/>on a copy of your code"]
+    R --> E["Explain to you<br/>in plain words:<br/>what broke, why,<br/>how sure we are"]
+    classDef stop fill:#f6f8fa,stroke:#8c959f,color:#24292f
+    classDef step fill:#ddf4ff,stroke:#0969da,color:#0a3069
+    classDef out fill:#dafbe1,stroke:#1a7f37,color:#0f5323
+    class PT stop
+    class M,R step
+    class E out
 ```
+
+Your repository is only read. The models, the containers, and the report live in a work folder outside it, and the containers run with the network off.
 
 ## Use it on your repository by asking the agent in plain words
 
