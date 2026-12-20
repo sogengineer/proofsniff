@@ -101,25 +101,19 @@ There are no measured figures yet for the time or tokens a run on your own code 
 
 The model is the agent's reading of your design and code. Step 5 checks that reading against your real code. A counterexample that does not reproduce on the real code is reported as such, not as a bug.
 
-## On a real codebase, every counterexample it found was a real bug
+## It has found real bugs in a real codebase
 
-We used the skill on one codebase so far, our own automation tool. It is a Go program that moves jobs through a series of steps and starts agent processes. The counts of counterexamples and fixes are exact. The state counts and the line count are rounded.
+So far we have used the skill on one codebase: our own Go tool that moves jobs through a series of steps and runs agent processes.
 
-**TLA+ found 7 counterexamples in how jobs move between steps and in the process runner, and all 7 reproduced on the real code.** They were:
+| Where | What it found |
+|---|---|
+| How jobs move between steps, and the process runner (TLA+) | Several counterexamples, all reproduced on the real code |
+| Pure decisions (Lean) | Several counterexamples, all reproduced on the real code |
+| After the fixes | The checks caught each fix when we undid it |
 
-- A counting mismatch made a job stop with no error and no message.
-- A batch of jobs closed while some of its jobs were still open.
-- A person's answer to a question was lost when a different step moved forward.
-- Code was pushed without passing the checks.
-- Closing a job left the smaller jobs inside it open.
-- Redoing a job's design skipped the review.
-- After a pull request, no job was created to bring in changes from the main branch.
+The bugs were the kind that shows up only in rare orderings, such as a job stopping without telling anyone, or a person's answer getting lost.
 
-**Lean found 4 counterexamples in pure decisions, plus 1 count that changed with the order of its inputs, and all 5 reproduced on the real code.** In one, redoing a design treated a part with the same name as already built. In another, two empty changes let a pull request through. For "never finishes" and "stops with no message", an exhaustive search of about 170,000 states, with paths up to 174 steps long, found no counterexample.
-
-**After the fixes, the checks caught every reverted fix.** We fixed 12 problems, and the model passed with about 2.25 million states. We then undid the fixes one at a time in 17 variants, and the checks caught all 17. The current model passes with about 1.34 million states and 19 properties.
-
-**A model per fix did not pay off.** Earlier, we added a model for each fix. The models grew to 9, and the Lean proofs to about 8,500 lines, and keeping them up cost more than the fixes. That is why the skill checks fit first and keeps one model for the concurrent core.
+We also learned what not to do. Writing a new model for every fix cost more to maintain than the fixes were worth. That is why the skill first checks whether formal methods fit, and keeps one model for the concurrent core.
 
 **The example in this repository** is a lock with fencing tokens (`plugins/formal-counterexample-hunt/examples/lane-fencing/`).
 
