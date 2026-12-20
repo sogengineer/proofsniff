@@ -4,18 +4,19 @@
     "name": "sogengineer",
     "email": "sogen0921@icloud.com"
   },
-  "description": "形式手法（TLA+ と Lean 4）で、対象のリポジトリの外の作業フォルダから反例を炙り出すスキルのマーケットプレイス。",
+  "description": "A marketplace with one skill that finds counterexamples in core logic with formal methods (TLA+ and Lean 4), from a work folder outside the target repository.",
   "plugins": [
     {
       "name": "formal-counterexample-hunt",
       "source": "./plugins/formal-counterexample-hunt",
-      "description": "使う場面かを先に判じ、変わりにくい並行のコアは TLA+（TLC をコンテナで）、変わりにくい純粋な決めは Lean 4 で反例を探し、実物のコードで再現を確かめて、プロパティテストとして持ち帰る案までを出すスキル。",
+      "description": "Decides first whether formal methods fit. Checks stable concurrent cores with TLA+ (TLC in a container) and stable pure decisions with Lean 4, reproduces counterexamples on a copy of the real code, explains proofs and counterexamples in plain words, and proposes property-based tests to take back.",
       "tags": [
         "formal-methods",
         "tla-plus",
         "lean4",
         "counterexample"
-      ]
+      ],
+      "version": "0.1.1"
     }
   ]
 }

@@ -1,9 +1,9 @@
 import Fence.Basic
 
-/-! 見本の定理。決め（`Fence/Basic.lean`）とは別に置き、反例探し（`Main.lean`）はこちらを読まない。 -/
+/-! The example's theorems. Kept apart from the decision (`Fence/Basic.lean`); the search (`Main.lean`) does not import this file. -/
 namespace Fence
 
-/-- 直した判定で受けた番号は、どれも始めの `stored` 以上 -/
+/-- Every token accepted by the fixed check is at least the starting `stored` -/
 theorem run_accept_ge (s : Nat) (ts : List Nat) :
     ∀ x ∈ run accept s ts, s ≤ x := by
   induction ts generalizing s with
@@ -21,7 +21,7 @@ theorem run_accept_ge (s : Nat) (ts : List Nat) :
       simp only [run, ha, Bool.false_eq_true, ite_false] at hx
       exact ih s x hx
 
-/-- 定理: 直した判定で受けた番号の並びは減らない -/
+/-- Theorem: the tokens accepted by the fixed check never go down -/
 theorem run_accept_sorted (s : Nat) (ts : List Nat) :
     List.Pairwise (· ≤ ·) (run accept s ts) := by
   induction ts generalizing s with
@@ -38,7 +38,7 @@ theorem run_accept_sorted (s : Nat) (ts : List Nat) :
       simp only [run, ha, Bool.false_eq_true, ite_false]
       exact ih s
 
-/-- 穴のある判定には反例がある: 番号2を受けた後に番号1を受ける（`decide` が確かめる） -/
+/-- The flawed check has a counterexample: it accepts token 2 and then token 1 (checked by `decide`) -/
 theorem broken_has_counterexample :
     ∃ ts, monotone (run acceptBroken 0 ts) = false :=
   ⟨[2, 1], by decide⟩

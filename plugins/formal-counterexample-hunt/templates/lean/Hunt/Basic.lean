@@ -1,20 +1,22 @@
 /-!
-雛形: 対象の「純粋な決め」（入出力の無い、入力から答えが1つに決まる関数）を1つ写す。
-この形のままでも `lake build` が通る（試しの題材: 上限に当たったかの判定）。
+Template: copy one "pure decision" of the target here (a function with no input or output whose answer
+is fixed by its arguments). As it stands, `lake build` succeeds (sample subject: has a limit been reached).
 
-書き方の決まり（SKILL.md の 4）:
-* 写すのは、線引きの表の「純粋な決め」に当たり、段階を2つ続けて中身が変わらなかった関数だけ
-* 対象のコード（Go など）が正本。Lean は同じ決めを書いて性質を証明する。Lean を正本にして手で写し返さない
-* 写した関数の上に、対象のコードの場所（関数の名前）を書く
-* 決めはこのファイル、性質の `theorem` は `Hunt/Props.lean` に置く。反例探し（`Main.lean`）は決めだけを読むので、
-  証明が通らない間も `lake exe hunt` で反例を探せる（`#eval`・`decide`）
+Rules (SKILL.md, step 4):
+* Copy only functions that fall under "pure decision" in the scope table and did not change across two
+  successive stages
+* The target's code (Go or other) is the source of truth. Lean restates the same decision and proves
+  properties of it. Do not treat Lean as the source and port it back by hand
+* Above each copied function, name the target function it restates
+* Decisions go in this file; `theorem`s go in `Hunt/Props.lean`. The search (`Main.lean`) imports only
+  this file, so `lake exe hunt` still runs while a proof is broken (`#eval`, `decide`)
 -/
 namespace Hunt
 
-/-- 写した決め（例）: 使った回数が上限に当たったか。対象: （ここに対象の関数の名前） -/
+/-- Copied decision (sample): has the use count reached the limit. Target: (name the target function here) -/
 def atLimit (used limit : Nat) : Bool := decide (limit ≤ used)
 
-/-- 反例探しで使う、性質の Bool の形 -/
+/-- The property as a Bool, for the counterexample search -/
 def property (used limit : Nat) : Bool :=
   atLimit used limit || decide (used + 1 ≤ limit)
 

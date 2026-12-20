@@ -1,50 +1,96 @@
-# 反例探しの報告: （対象の名前）
+<!--
+Report template. Write the report in the user's language (a user who speaks Japanese gets Japanese).
+Reader: owns the code, does not know formal methods, wants to know whether the core logic has a hole and how to fix it.
+Rules: conclusion first. Headings state the finding. Numbers and names go in tables, stories in paragraphs.
+No symbols or TLA+/Lean syntax in the body (use <details> if needed). Explain a term where it first appears.
+Explain once near the top that a model checker tries every order of events for a small size, and a proof holds for every input.
+See examples/lane-fencing/report.md for a finished example. Delete this comment.
+-->
 
-## 0. 使う場面か
+# (Target): (one line that states the overall finding)
 
-| 物 | 線引きの表のどれか | 確かめ方 |
+## Conclusion
+
+(Three lines or fewer. Say whether there was a hole, in which property, and how sure the result is.)
+
+| Property | Result | How sure |
 |---|---|---|
-| （例: レーンのロックとフェンシングトークン） | 並行のコア | TLA+ |
-| （例: 上限に当たったかの判定） | 純粋な決め（段階を2つ続けて変わらなかった） | Lean |
-| （例: 画面の文） | 変わりやすい物 | 形式手法を使わない。プロパティテスト |
+| (the property in an ordinary sentence) | Counterexample found / none found within the range / proved / cannot be checked | Proved (Lean) / checked every state within the range (TLC) / checked by tests / cannot be checked |
 
-判じた訳: （1〜3行）
+## Does this apply to you
 
-## 1. 正本と実物
+(Two to four yes/no questions about the owner's design. For each "yes", name the section that describes the hole.
+Then state the fix in one or two sentences.)
 
-- 正本（設計書・契約）: （名前と節）
-- 実物（読むだけ）: （リポジトリと、写した関数の名前・コミット）
-- 作業フォルダ: （対象のリポジトリの外）
+## What we looked at, and why formal methods fit
 
-## 2. 守るべき性質
+(One paragraph: what was checked, and which row of the scope table each part falls in, with the reason.
+Parts that did not fit and what is recommended for them instead.)
 
-| 記号 | 種類 | 性質 | 出どころ（正本の節・コードの関数） |
-|---|---|---|---|
-| P1 | 安全 | （例: 1つのレーンで生きている実行は多くて1つ） | |
-| P2 | 活性 | （例: どのレーンも、人が何もしなくても、有限の歩数で終わるか人に知らせる） | |
-
-仕様の外に置いた仮定: （例: 1行の追記は丸ごと入るか入らないか）。「人はいずれ答える」は置いていない。
-
-## 3. 結果（性質ごと）
-
-| 性質 | 結果 | 範囲（定数・状態の数・深さ） | 反例の並び（短く） | 正本の穴か実装の穴か | 実物での再現 |
-|---|---|---|---|---|---|
-| P1 | 反例あり／出なかった／確かめられない | （例: 実行2・上限2、状態 N・深さ D） | （例: a が番号1を取る → リースが切れる → b が番号2を取る → b が書く → a が書く） | 正本／実装／両方 | 起きる／起きない／確かめられない（試験の名前） |
-
-- 「出なかった」は、その範囲で反例が無かったことだけを言う。証明ではない（Lean の定理として通った物は、そう書く）。
-- 確かめられない物は、訳を書く（例: 写せない外との境い目）。
-
-## 4. 持ち帰る物（案）
-
-| 性質 | 持ち帰り方 | 中身 |
+| Part | Row in the scope table | How it was checked |
 |---|---|---|
-| P1 | プロパティテスト（rapid など） | （生成する入力・当てる性質・反例の並びを固定の例として足す） |
-| P1 | 並行のコアの仕様（1本）を直す | （直すときだけ。新しい仕様は足さない） |
+| (for example: the lane's lock and fencing tokens) | Stable concurrent core | TLA+ |
 
-## 5. 直し方の案（1行ずつ）
+## (Heading that states the finding for property 1, e.g. "Writes with an old token can get in")
 
-- （例: 記録の側で、受けた最大の番号より古い番号の書き込みを拒む）
+(Main sentence first: what happens, in one sentence.)
 
-## 6. 残り
+**What was checked.** (The property in an ordinary sentence, with no symbols.)
 
-- （確かめられなかった物、定数を上げられなかった物、次に見る物）
+**Assumptions and range.** (The assumptions, in plain words. Then the range in the table below.
+Say plainly that nothing is claimed outside this range.)
+
+| Constants | Distinct states | Depth |
+|---|---|---|
+| | | |
+
+**The counterexample, step by step.** (Tell the trace as a story: one numbered step per action, who did what
+and what happened. Say at which step the property broke, and which rule has the hole.)
+
+1. ...
+
+**On the real code.** (Happens / does not happen / cannot be checked, with the test that shows it.
+Design gap or implementation gap.)
+
+**Why the fix blocks it.** (One paragraph that follows the story above.)
+
+<details><summary>Trace as printed by TLC</summary>
+
+(raw trace)
+
+</details>
+
+## (Heading for a proved property, e.g. "The token check never accepts an older token after a newer one")
+
+**What was proved.** (The theorem in an ordinary sentence.)
+
+**The line of the proof.** (No formulas. Restate the theorem, then the main steps: what was split into cases,
+what the induction was over, which lemma was used, and why each step holds.)
+
+**What it relies on.** (Assumptions, and what the proof does not cover: for example, it is about the restated
+function, not the real code.)
+
+## (Heading for a property with no counterexample, e.g. "No stale write gets in, within two runs and two tokens")
+
+**What "none found" means here.** (Every reachable state within the constants was checked. Nothing is claimed
+for larger constants. This is not a proof.)
+
+## What to check on the real code before trusting this result
+
+(The model's assumptions, as points the owner can confirm or turn into tests. For each, name the result that fails
+if the point is false.)
+
+| Point to confirm | If it is false |
+|---|---|
+| (for example: a write lands whole or not at all) | (which result no longer holds, and why) |
+
+## What to take back (proposals)
+
+| Property | How | What |
+|---|---|---|
+| | Property-based test (rapid or similar) | (generated inputs, the property, the trace kept as a fixed example) |
+| | Fix the one concurrent-core spec | (only when fixing it; no new spec) |
+
+## Not checked
+
+- (What was not checked, why, and what was used instead)

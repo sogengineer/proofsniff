@@ -1,29 +1,30 @@
 /-!
-見本（Lean）: 古いフェンシングトークンを拒む判定。入出力の無い純粋な決めなので Lean の対象になる。
-TLA+ の見本（../tla）と同じ題材の、記録の側の判定だけを取り出している。
+Example (Lean): the check that rejects stale fencing tokens. It is a pure decision (no input or output,
+one answer per input), so it is a fit for Lean. It is the record's side of the TLA+ example (../tla).
 
-* `accept`       直した判定: 受けた最大の番号より古い番号は拒む
-* `acceptBroken` 穴のある判定: 番号を見ない
-* `run`          書き込みの番号の並びを順に判定し、受けた番号の並びを返す
+* `accept`       the fixed check: reject a token older than the highest token accepted so far
+* `acceptBroken` the flawed check: ignore the token
+* `run`          apply a check to a sequence of write tokens, in order, and return the accepted tokens
 
-守るべき性質: 受けた番号の並びは減らない（新しい番号の後に古い番号を受けない）。
-定理は `Fence/Props.lean` に分けてある（証明が通らない間も、`Main.lean` の反例探しを回せるように）。
+Property to keep: the accepted tokens never go down (no older token is accepted after a newer one).
+The theorems live in `Fence/Props.lean`, so the counterexample search in `Main.lean` still runs while a
+proof is broken.
 -/
 namespace Fence
 
-/-- 直した判定: 受けた最大の番号 `stored` 以上の番号だけ受ける -/
+/-- The fixed check: accept only tokens at least as new as the highest accepted token `stored` -/
 def accept (stored tok : Nat) : Bool := decide (stored ≤ tok)
 
-/-- 穴のある判定: 番号を見ずに受ける -/
+/-- The flawed check: accept without looking at the token -/
 def acceptBroken (_stored _tok : Nat) : Bool := true
 
-/-- 書き込みの番号の並びを順に判定し、受けた番号の並びを返す -/
+/-- Apply a check to a sequence of write tokens, in order, and return the accepted tokens -/
 def run (acc : Nat → Nat → Bool) : Nat → List Nat → List Nat
   | _, [] => []
   | stored, t :: ts =>
     if acc stored t then t :: run acc (max stored t) ts else run acc stored ts
 
-/-- 性質を `#eval` と反例探しで使うための、Bool の形 -/
+/-- The property as a Bool, for `#eval` and the counterexample search -/
 def monotone : List Nat → Bool
   | [] => true
   | [_] => true

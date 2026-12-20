@@ -1,17 +1,17 @@
-# tlc.sh・lean.sh・new-workdir.sh・run-examples.sh が読む共通の関数。直接は実行しない。
+# Shared functions for tlc.sh, lean.sh, new-workdir.sh and run-examples.sh. Sourced, not executed.
 
 fch_die() { echo "$1" >&2; exit "${2:-1}"; }
 
-# 作業フォルダは、どの git のリポジトリの中にも置かない（対象のリポジトリに書かないため）。
-# git の探しを曲げる環境変数に左右されないよう、実のパスの祖先に .git（フォルダかファイル）が無いかを自分で辿る。
-# 判じられないとき（フォルダが無い）は断る。
+# The work folder must not be inside any git repository, so nothing is ever written into the target.
+# Walk the real path's ancestors for a .git entry ourselves, so git environment variables cannot bend the answer.
+# Refuse when the folder cannot be resolved.
 fch_require_outside_git() {
   local dir="$1" cur
-  cur="$(cd -P "$dir" 2>/dev/null && pwd -P)" || fch_die "フォルダを判じられない: $dir" 4
+  cur="$(cd -P "$dir" 2>/dev/null && pwd -P)" || fch_die "cannot resolve folder: $dir" 4
   while :; do
     if [ -e "$cur/.git" ]; then
-      fch_die "作業フォルダが git のリポジトリの中にある: $dir（$cur）
-対象のリポジトリの外（例: \$TMPDIR の下）に作る。new-workdir.sh を使う。" 4
+      fch_die "the work folder is inside a git repository: $dir ($cur)
+Create it outside the target repository (for example under \$TMPDIR) with new-workdir.sh." 4
     fi
     [ "$cur" = "/" ] && break
     cur="$(dirname "$cur")"
@@ -19,31 +19,33 @@ fch_require_outside_git() {
 }
 
 fch_require_docker() {
-  command -v docker >/dev/null 2>&1 || fch_die "docker が無い。Docker を入れて起動する" 2
-  docker info >/dev/null 2>&1 || fch_die "Docker が動いていない。Docker を起動する" 2
+  command -v docker >/dev/null 2>&1 || fch_die "docker not found. Install and start Docker." 2
+  docker info >/dev/null 2>&1 || fch_die "Docker is not running. Start Docker." 2
 }
 
-# 重い検査を1本ずつにする。動いている TLC があれば断り、無ければ印のフォルダを原子的に作って持つ（終わると消す）
+# Run heavy checks one at a time: refuse if a TLC process is running, otherwise take an atomic
+# lock directory that is removed on exit.
 fch_take_heavy_lock() {
   local lock="${TMPDIR:-/tmp}/fch-heavy.lock"
   if pgrep -f tlc2 >/dev/null 2>&1; then
-    fch_die "動いている TLC がある。終わってから流す（重い検査は1本ずつ）" 5
+    fch_die "a TLC run is already in progress. Run again when it finishes (one heavy check at a time)." 5
   fi
-  mkdir "$lock" 2>/dev/null || fch_die "ほかの重い検査が動いている（$lock）。終わってから流す。残骸なら消す" 5
+  mkdir "$lock" 2>/dev/null || fch_die "another heavy check is running ($lock). Run again when it finishes; remove the folder if it is stale." 5
   FCH_HEAVY_LOCK="$lock"
   trap 'rmdir "$FCH_HEAVY_LOCK" 2>/dev/null' EXIT
 }
 
-# Dockerfile の指紋（と追加の文字列）を札にしたイメージが無ければ組む。札を標準出力に出す
+# Build the image tagged with the fingerprint of the Dockerfile (plus an extra string) if it is missing.
+# Prints the tag on stdout.
 fch_ensure_image() {
   local name="$1" dockerfile="$2" extra="$3"; shift 3
   local sum tag
   sum=$( { cat "$dockerfile"; printf '%s' "$extra"; } | shasum -a 256 | cut -c1-12)
   tag="$name:$sum"
   if ! docker image inspect "$tag" >/dev/null 2>&1; then
-    echo "イメージを組む: $tag" >&2
+    echo "building image: $tag" >&2
     docker build -q -t "$tag" "$@" -f "$dockerfile" "$(dirname "$dockerfile")" >&2 \
-      || fch_die "イメージを組めない: $tag（指紋が合わないときは、Dockerfile の固定の値を確かめる）" 3
+      || fch_die "cannot build image: $tag (on a checksum mismatch, check the pinned values in the Dockerfile)" 3
   fi
   printf '%s\n' "$tag"
 }

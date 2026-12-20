@@ -1,10 +1,11 @@
 import Fence.Basic
 open Fence
 
-/-! 反例探し: 番号 1..maxTok の、長さ maxLen までの書き込みの並びを全部作り、
-性質（受けた番号の並びが減らない）を破る最短の並びを探す。定理が通らないときに、ここで反例を見る。 -/
+/-! Counterexample search: build every sequence of tokens 1..maxTok up to length maxLen, and look for the
+shortest one that breaks the property (the accepted tokens never go down). Use it when a theorem does
+not go through. -/
 
-/-- 長さ `n` までの、`1..maxTok` の並びを全部作る（短い順） -/
+/-- Every sequence of `1..maxTok` up to length `n`, shortest first -/
 def allSeqs (maxTok : Nat) : Nat → List (List Nat)
   | 0 => [[]]
   | n + 1 =>
@@ -16,10 +17,10 @@ def hunt (name : String) (acc : Nat → Nat → Bool) (maxTok maxLen : Nat) : IO
   let seqs := allSeqs maxTok maxLen
   match seqs.find? (fun ts => !monotone (run acc 0 ts)) with
   | some ts =>
-    IO.println s!"[反例] {name}: 書き込みの番号 {ts} → 受けた番号 {run acc 0 ts}（減っている）"
+    IO.println s!"[counterexample] {name}: write tokens {ts} -> accepted {run acc 0 ts} (goes down)"
   | none =>
-    IO.println s!"[反例なし] {name}: 番号1..{maxTok}・長さ{maxLen}までの並び {seqs.length} 通り"
+    IO.println s!"[none found] {name}: all {seqs.length} sequences of tokens 1..{maxTok} up to length {maxLen}"
 
 def main : IO Unit := do
-  hunt "穴のある判定（acceptBroken）" acceptBroken 3 4
-  hunt "直した判定（accept）" accept 3 4
+  hunt "flawed check (acceptBroken)" acceptBroken 3 4
+  hunt "fixed check (accept)" accept 3 4
