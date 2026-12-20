@@ -74,8 +74,17 @@ plugins/proofsniff/tools/run-examples.sh
 
 ## Why I built it
 
-I run a system where AI agents keep fixing my own code while no one watches. The code they fix is the core that runs concurrent processes, takes locks, and handles restarts. The tests passed, but the system still stopped in ways nobody expected. Again and again, the cause was a rare ordering.
+A system that people design in natural language may not cover every case. A gap can go unnoticed through implementation and become a bug. A matrix of conditions does not catch every gap either.
 
-A model check found those orderings in seconds. The checker prints a long list of states, though, and reading that list or a proof took me longer than fixing the bug. Most people who own code like this will never learn TLA+ or Lean.
+Formal methods let a machine search for those gaps. A model check tries every ordering within a range, and a proof holds for every input. But TLA+ and Lean take a long time to learn, and in everyday work the cost often outweighs the return. So people have recently started having AI write the specs and proofs.
 
-So I built a tool that hands the formal work to AI and tells you in plain words what was proved and what broke. I don't want formal methods to stay a tool for specialists. I want any team with a concurrent core to get these answers without hiring a specialist.
+Formal methods still fail in the wrong place, even when AI writes them. On a part with too many states, the check does not finish. On logic that changes often, the model goes stale with every code change, and keeping it current costs more than it gives back.
+
+I built this skill to solve these problems. It does four things:
+
+- It decides first where formal methods fit. Only a stable concurrent core or a pure decision qualifies. For the rest it recommends property-based tests.
+- It runs the models and checks in a container, in a work folder outside your repository. Your repository gets nothing new to maintain.
+- It replays each counterexample on a copy of your code to confirm it is real.
+- It tells you in plain words what was proved, what broke, and how sure the result is.
+
+I hope it helps your project.
