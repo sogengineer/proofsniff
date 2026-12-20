@@ -1,5 +1,5 @@
 {
-  "name": "formal-counterexample-hunt",
+  "name": "proofsniff",
   "owner": {
     "name": "sogengineer",
     "email": "sogen0921@icloud.com"
@@ -7,8 +7,8 @@
   "description": "A marketplace with one skill that finds counterexamples in core logic with formal methods (TLA+ and Lean 4), from a work folder outside the target repository.",
   "plugins": [
     {
-      "name": "formal-counterexample-hunt",
-      "source": "./plugins/formal-counterexample-hunt",
+      "name": "proofsniff",
+      "source": "./plugins/proofsniff",
       "description": "Decides first whether formal methods fit. Checks stable concurrent cores with TLA+ (TLC in a container) and stable pure decisions with Lean 4, reproduces counterexamples on a copy of the real code, explains proofs and counterexamples in plain words, and proposes property-based tests to take back.",
       "tags": [
         "formal-methods",
@@ -16,7 +16,7 @@
         "lean4",
         "counterexample"
       ],
-      "version": "0.1.1"
+      "version": "0.2.0"
     }
   ]
 }

@@ -17,23 +17,23 @@ here="$(cd "$(dirname "$0")" && pwd)"
 . "$here/_common.sh"
 templates="$(cd "$here/../templates" && pwd)"
 
-[ $# -le 1 ] || fch_die "usage: new-workdir.sh [<where>]" 64
+[ $# -le 1 ] || proofsniff_die "usage: new-workdir.sh [<where>]" 64
 if [ $# -eq 1 ]; then
   dest="$1"
   if [ -e "$dest" ] && [ -n "$(ls -A "$dest" 2>/dev/null)" ]; then
-    fch_die "refusing to copy into a non-empty folder: $dest" 64
+    proofsniff_die "refusing to copy into a non-empty folder: $dest" 64
   fi
   parent="$(dirname "$dest")"
-  [ -d "$parent" ] || fch_die "parent folder not found: $parent" 64
-  fch_require_outside_git "$parent"
+  [ -d "$parent" ] || proofsniff_die "parent folder not found: $parent" 64
+  proofsniff_require_outside_git "$parent"
   mkdir -p "$dest"
 else
   base="${TMPDIR:-/tmp}"
-  fch_require_outside_git "$base"
-  dest="$(mktemp -d "$base/fch.XXXXXX")"
+  proofsniff_require_outside_git "$base"
+  dest="$(mktemp -d "$base/proofsniff.XXXXXX")"
 fi
 dest="$(cd -P "$dest" && pwd -P)"
-fch_require_outside_git "$dest"
+proofsniff_require_outside_git "$dest"
 
 cp -R "$templates/tla" "$dest/tla"
 cp -R "$templates/lean" "$dest/lean"
