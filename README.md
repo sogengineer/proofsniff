@@ -180,4 +180,4 @@ The agent uses these tools itself. You need them only to run the example or to d
 | `tools/lean.sh <Lean folder> [build \| exe <name> \| clean]` | Runs lake in the container, or on your machine with `FCH_LEAN=local` |
 | `tools/run-examples.sh` | Runs the example and checks the outcomes |
 
-The agent's steps are in [SKILL.md](plugins/formal-counterexample-hunt/skills/formal-counterexample-hunt/SKILL.md). Rules for changing this repository are in [AGENTS.md](AGENTS.md).
+The agent's steps are in [SKILL.md](plugins/formal-counterexample-hunt/skills/formal-counterexample-hunt/SKILL.md). Rules for changing this repository are in [AGENTS.md](AGENTS.md) (in Japanese).

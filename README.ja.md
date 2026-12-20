@@ -180,4 +180,4 @@ plugins/formal-counterexample-hunt/tools/run-examples.sh
 | `tools/lean.sh <Lean のフォルダ> [build \| exe <名前> \| clean]` | lake をコンテナで回します。`FCH_LEAN=local` なら手元で回します |
 | `tools/run-examples.sh` | 見本を回し、結果を確かめます |
 
-エージェントの手順は [SKILL.md](plugins/formal-counterexample-hunt/skills/formal-counterexample-hunt/SKILL.md)（英語）にあります。このリポジトリを変えるときの決まりは [AGENTS.md](AGENTS.md)（英語）にあります。
+エージェントの手順は [SKILL.md](plugins/formal-counterexample-hunt/skills/formal-counterexample-hunt/SKILL.md)（英語）にあります。このリポジトリを変えるときの決まりは [AGENTS.md](AGENTS.md)（日本語）にあります。
