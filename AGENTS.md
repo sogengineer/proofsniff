@@ -28,9 +28,9 @@
 
 ## 変えた後に確かめること
 
-- 見本を回す: `plugins/formal-counterexample-hunt/tools/run-examples.sh`（穴のある仕様で反例が出る・直した仕様で通る・Lean の証明が組める）。
+- 見本を回す: `plugins/proofsniff/tools/run-examples.sh`（穴のある仕様で反例が出る・直した仕様で通る・Lean の証明が組める）。
 - 雛形を変えたら、`new-workdir.sh` で作業フォルダを作り、`tlc.sh` と `lean.sh` が雛形をそのまま回せることを確かめる。
-- 版を出すときは、`plugins/formal-counterexample-hunt/.claude-plugin/plugin.json` と `.claude-plugin/marketplace.json` の版を上げる。
+- 版を出すときは、`plugins/proofsniff/.claude-plugin/plugin.json` と `.claude-plugin/marketplace.json` の版を上げる。
 
 ## 入れない物
 

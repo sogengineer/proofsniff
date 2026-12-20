@@ -1,13 +1,13 @@
 {
-  "name": "formal-counterexample-hunt",
-  "version": "0.1.1",
+  "name": "proofsniff",
+  "version": "0.2.0",
   "description": "Finds counterexamples in a codebase's core logic with formal methods (TLA+ and Lean 4), working in a folder outside the target repository, and explains the proofs and counterexamples in plain words. Stable concurrent cores (locks, OS processes, append-and-replay records, handing over answers, limits, restarts, fencing tokens) get one TLA+ spec checked by TLC in a container; stable pure decision functions get Lean theorems. Fast-changing code and boundaries with the outside world get property-based tests and real-run tests instead. Never writes to the target repository.",
   "author": {
     "name": "sogengineer",
     "email": "sogen0921@icloud.com"
   },
-  "homepage": "https://github.com/sogengineer/formal-counterexample-hunt",
-  "repository": "https://github.com/sogengineer/formal-counterexample-hunt",
+  "homepage": "https://github.com/sogengineer/proofsniff",
+  "repository": "https://github.com/sogengineer/proofsniff",
   "keywords": [
     "formal-methods",
     "tla-plus",

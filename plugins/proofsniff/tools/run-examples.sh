@@ -4,7 +4,7 @@
 # Copies the example (a lock with fencing tokens) into a new work folder, runs it, and checks the outcome.
 #   TLA+: the flawed spec (LaneBroken) yields a counterexample; the fixed spec (LaneFixed) passes
 #   Lean: lake build succeeds (the theorems are proved); the search finds a counterexample only for the flawed check
-#   Lean runs in the container by default (FCH_LEAN=local uses the local elan)
+#   Lean runs in the container by default (PROOFSNIFF_LEAN=local uses the local elan)
 # Exit codes: 0 all as expected / 1 something differs / a tool's exit code (2, 3, 4, 5, 64) if a tool cannot run
 set -uo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"

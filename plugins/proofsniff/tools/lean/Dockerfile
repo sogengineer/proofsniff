@@ -6,7 +6,7 @@
 #   final: copy only /opt/elan onto the base. Lean ships its own clang, linker and glibc, so no other packages are needed
 # With SLIM=1 (the default), the compiler's own modules (Lean.*, Lake.*) and the sources are removed.
 #   Theorems, decide, #eval and lake exe still work, but `import Lean` (metaprogramming) does not. Build with
-#   SLIM=0 when you need it (FCH_LEAN_FULL=1 in lean.sh). libLean.a stays, because linking needs it
+#   SLIM=0 when you need it (PROOFSNIFF_LEAN_FULL=1 in lean.sh). libLean.a stays, because linking needs it
 FROM debian:bookworm-slim@sha256:8fc23199a66929a35c183c2592c022cd5a99f07fd512fc0e1b9cee4b7329fe2c AS fetch
 ARG TARGETARCH
 ARG ELAN_VERSION=4.5.0

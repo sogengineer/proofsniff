@@ -1,6 +1,6 @@
 ---
-name: formal-counterexample-hunt
-description: Finds counterexamples in a codebase's core logic with formal methods (TLA+ and Lean 4), working in a folder outside the target repository, and explains in plain words what was proved, what was found, and what was not checked. First decides with a scope table whether formal methods fit. Stable concurrent cores (locks, OS processes, append-and-replay records, handing over answers, limits, restarts, fencing tokens) get one TLA+ spec model-checked by TLC in a container; stable pure decision functions get Lean theorems. Counterexamples are reproduced on a copy of the real code, sorted into design gaps and implementation gaps, and turned into proposed property-based tests (rapid and similar). Never writes to the target repository. Use when the user says "find counterexamples", "check this with formal methods", "model-check this with TLA+", "prove this in Lean", "formal-counterexample-hunt", "反例を炙り出して", "形式手法で確かめて", or wants a machine to search the concurrent core or a pure decision for counterexamples. Not for fast-changing code (ordering, check contents, text, screens) or boundaries with the outside world; step 0 then recommends property-based tests or real-run tests and stops.
+name: proofsniff
+description: Finds counterexamples in a codebase's core logic with formal methods (TLA+ and Lean 4), working in a folder outside the target repository, and explains in plain words what was proved, what was found, and what was not checked. First decides with a scope table whether formal methods fit. Stable concurrent cores (locks, OS processes, append-and-replay records, handing over answers, limits, restarts, fencing tokens) get one TLA+ spec model-checked by TLC in a container; stable pure decision functions get Lean theorems. Counterexamples are reproduced on a copy of the real code, sorted into design gaps and implementation gaps, and turned into proposed property-based tests (rapid and similar). Never writes to the target repository. Use when the user says "find counterexamples", "check this with formal methods", "model-check this with TLA+", "prove this in Lean", "proofsniff", "反例を炙り出して", "形式手法で確かめて", or wants a machine to search the concurrent core or a pure decision for counterexamples. Not for fast-changing code (ordering, check contents, text, screens) or boundaries with the outside world; step 0 then recommends property-based tests or real-run tests and stops.
 ---
 
 # Find counterexamples with formal methods
@@ -17,7 +17,7 @@ The plugin root (`<root>` below) is two folders above this skill's folder (the f
 |---|---|---|
 | `<root>/tools/new-workdir.sh [<where>]` | Create a work folder and copy the templates. Prints the path | Default: under `$TMPDIR`. Refuses inside any git repository |
 | `<root>/tools/tlc.sh <work folder> <spec.tla> [<cfg>]` | Run TLC in Docker | Mounts only the work folder, network off. Refuses while another TLC run or heavy check is in progress. Output in `out/` |
-| `<root>/tools/lean.sh <Lean folder> [build \| exe <name> \| clean]` | Run `lake build` / `lake exe` | Container by default (needs only Docker). `FCH_LEAN=local` uses a local elan, pinned to `lean-toolchain` |
+| `<root>/tools/lean.sh <Lean folder> [build \| exe <name> \| clean]` | Run `lake build` / `lake exe` | Container by default (needs only Docker). `PROOFSNIFF_LEAN=local` uses a local elan, pinned to `lean-toolchain`. The image leaves out Lean's compiler modules, so `import Lean` fails; `PROOFSNIFF_LEAN_FULL=1` builds a full image |
 | `<root>/tools/run-examples.sh` | Run the example to confirm the tools work | Flawed spec gives a counterexample, fixed spec passes, Lean proofs build |
 | `<root>/templates/` | Templates: `tla/Spec.tla` and `Spec.cfg`, `lean/`, `report.md` | Copied by new-workdir.sh |
 | `<root>/examples/lane-fencing/` | Example: a lock with fencing tokens, with a finished report (`report.md`) | Model for writing specs, reading traces, and explaining results |
@@ -147,7 +147,7 @@ The writing rules below come from a guide on clear documents. Use `/lucidoc:clea
 ## Machine load
 
 - Heavy checks run one at a time. TLC runs only when no other TLC run is in progress (tlc.sh checks and refuses).
-- Start with small constants so the state space does not explode. One worker by default (`FCH_TLC_WORKERS`), 3g heap (`FCH_TLC_HEAP`).
+- Start with small constants so the state space does not explode. One worker by default (`PROOFSNIFF_TLC_WORKERS`), 3g heap (`PROOFSNIFF_TLC_HEAP`).
 - The first Lean container build downloads Lean and takes a while. Later runs reuse the image and the build outputs (`.lake`) in the work folder.
 
 ## Do not

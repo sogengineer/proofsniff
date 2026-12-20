@@ -7,44 +7,44 @@
 # violated property, counterexample trace) is printed.
 # Refuses to start while another TLC run or heavy check is in progress (one heavy check at a time).
 #
-# Environment: FCH_TLC_WORKERS (default 1), FCH_TLC_HEAP (default 3g)
+# Environment: PROOFSNIFF_TLC_WORKERS (default 1), PROOFSNIFF_TLC_HEAP (default 3g)
 # Exit codes: 0 passed / 10 counterexample or failed check / 2 no Docker / 3 cannot build image
 #             / 4 work folder inside git / 5 another heavy check running / 64 usage
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 . "$here/_common.sh"
 
-[ $# -ge 2 ] && [ $# -le 3 ] || fch_die "usage: tlc.sh <work folder> <spec.tla> [<cfg>]" 64
-work="$(cd -P "$1" 2>/dev/null && pwd -P)" || fch_die "work folder not found: $1" 64
+[ $# -ge 2 ] && [ $# -le 3 ] || proofsniff_die "usage: tlc.sh <work folder> <spec.tla> [<cfg>]" 64
+work="$(cd -P "$1" 2>/dev/null && pwd -P)" || proofsniff_die "work folder not found: $1" 64
 spec_rel="$2"
-[ -f "$work/$spec_rel" ] || fch_die "spec not found: $work/$spec_rel" 64
+[ -f "$work/$spec_rel" ] || proofsniff_die "spec not found: $work/$spec_rel" 64
 spec_dir="$(dirname "$spec_rel")"
 spec_file="$(basename "$spec_rel")"
 spec_name="${spec_file%.tla}"
 cfg="${3:-$spec_name.cfg}"
-[ -f "$work/$spec_dir/$cfg" ] || fch_die "cfg not found: $work/$spec_dir/$cfg" 64
+[ -f "$work/$spec_dir/$cfg" ] || proofsniff_die "cfg not found: $work/$spec_dir/$cfg" 64
 # The spec and cfg must stay inside the work folder (no .. or links pointing outside)
 for f in "$work/$spec_rel" "$work/$spec_dir/$cfg"; do
   real="$(cd -P "$(dirname "$f")" && pwd -P)"
-  case "$real/" in "$work"/*) ;; *) fch_die "points outside the work folder: $f" 64 ;; esac
+  case "$real/" in "$work"/*) ;; *) proofsniff_die "points outside the work folder: $f" 64 ;; esac
 done
 
-fch_require_outside_git "$work"
-[ ! -L "$work/out" ] || fch_die "out is a symlink; refusing so nothing is written outside the work folder: $work/out" 4
-fch_take_heavy_lock
-fch_require_docker
-tag="$(fch_ensure_image fch-tlc "$here/tla/Dockerfile" "")"
+proofsniff_require_outside_git "$work"
+[ ! -L "$work/out" ] || proofsniff_die "out is a symlink; refusing so nothing is written outside the work folder: $work/out" 4
+proofsniff_take_heavy_lock
+proofsniff_require_docker
+tag="$(proofsniff_ensure_image proofsniff-tlc "$here/tla/Dockerfile" "")"
 
 mkdir -p "$work/out"
 cfg_id="$(basename "${cfg%.cfg}")"
 out="$work/out/${spec_name}-${cfg_id}.txt"
-[ ! -L "$out" ] || fch_die "the output file is a symlink: $out" 4
+[ ! -L "$out" ] || proofsniff_die "the output file is a symlink: $out" 4
 echo "TLC: $spec_rel ($cfg) -> $out" >&2
 set +e
 docker run --rm --network none --user "$(id -u):$(id -g)" \
   -v "$work:/work" -w "/work/$spec_dir" "$tag" \
-  java -XX:+UseParallelGC "-Xmx${FCH_TLC_HEAP:-3g}" -cp /opt/tla2tools.jar tlc2.TLC \
-  -workers "${FCH_TLC_WORKERS:-1}" -cleanup -metadir /tmp/states \
+  java -XX:+UseParallelGC "-Xmx${PROOFSNIFF_TLC_HEAP:-3g}" -cp /opt/tla2tools.jar tlc2.TLC \
+  -workers "${PROOFSNIFF_TLC_WORKERS:-1}" -cleanup -metadir /tmp/states \
   -config "$cfg" "$spec_file" >"$out" 2>&1
 code=$?
 set -e
