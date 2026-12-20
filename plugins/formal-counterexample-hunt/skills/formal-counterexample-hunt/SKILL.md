@@ -1,125 +1,158 @@
 ---
 name: formal-counterexample-hunt
-description: 形式手法（TLA+ と Lean 4）で、対象のリポジトリの外の作業フォルダから反例を炙り出す。先に使う場面かを線引きの表で判じ、変わりにくい並行のコア（ロック・OS のプロセス・記録の追記と読み直し・答えの受け渡し・上限・起こし直し・フェンシングトークン）は TLA+ の仕様を TLC（コンテナ）で全状態の検査にかけ、変わりにくい純粋な決めだけを Lean で定理にする。反例が出たら、作業フォルダに写した実物のコードの試験で再現を確かめ、正本の穴か実装の穴かを分け、プロパティテスト（rapid など）として持ち帰る案を出す。対象のリポジトリには書かない。Use when user says '反例を炙り出して', '形式手法で確かめて', 'TLA+ で検査して', 'Lean で証明して', 'formal-counterexample-hunt', または並行のコアや純粋な決めに反例が無いかを機械に探させたいとき。変わりやすい物（並び・判定の中身・文・画面）や外との境い目には使わない（その場合は手順0で、変わりやすい物にはプロパティテストを、外との境い目には本物を動かす試しを勧めて終える）。
+description: Finds counterexamples in a codebase's core logic with formal methods (TLA+ and Lean 4), working in a folder outside the target repository, and explains in plain words what was proved, what was found, and what was not checked. First decides with a scope table whether formal methods fit. Stable concurrent cores (locks, OS processes, append-and-replay records, handing over answers, limits, restarts, fencing tokens) get one TLA+ spec model-checked by TLC in a container; stable pure decision functions get Lean theorems. Counterexamples are reproduced on a copy of the real code, sorted into design gaps and implementation gaps, and turned into proposed property-based tests (rapid and similar). Never writes to the target repository. Use when the user says "find counterexamples", "check this with formal methods", "model-check this with TLA+", "prove this in Lean", "formal-counterexample-hunt", "反例を炙り出して", "形式手法で確かめて", or wants a machine to search the concurrent core or a pure decision for counterexamples. Not for fast-changing code (ordering, check contents, text, screens) or boundaries with the outside world; step 0 then recommends property-based tests or real-run tests and stops.
 ---
 
-# 形式手法で反例を炙り出す
+# Find counterexamples with formal methods
 
-対象のリポジトリは**読むだけ**。書くのは、対象の外に作った作業フォルダの中だけ。
+The goal is to find counterexamples in the core logic, and to tell the user in plain words what the proofs and counterexamples mean.
 
-## 道具の場所
+The target repository is **read-only**. Everything is written in a work folder created outside it.
 
-このスキルのフォルダ（読み込み時に示される、この SKILL.md のあるフォルダ）から2つ上が、プラグインの根（以下 `<根>`）。Codex でシンボリックリンクで入れたときも、リンクの先の実体から2つ上。
+## Where the tools are
 
-| 道具 | 使い方 | 中身 |
+The plugin root (`<root>` below) is two folders above this skill's folder (the folder that holds this SKILL.md, shown when the skill loads). When installed for Codex through a symlink, count from the real folder the link points to.
+
+| Tool | Use | Notes |
 |---|---|---|
-| `<根>/tools/new-workdir.sh [<場所>]` | 作業フォルダを作り、雛形を写す。作ったフォルダを出す | 場所を省くと `$TMPDIR` の下。git のリポジトリの中なら断る |
-| `<根>/tools/tlc.sh <作業フォルダ> <仕様.tla> [<cfg>]` | TLC を Docker で回す | つなぐのは作業フォルダだけ・ネットワークは切る。動いている TLC・ほかの重い検査があれば断る。結果は `out/` |
-| `<根>/tools/lean.sh <Lean のフォルダ> [build \| exe <名前> \| clean]` | `lake build`・`lake exe` を回す | 手元の elan（既定。`lean-toolchain` の版を明示して回す）か、`FCH_LEAN=container` でコンテナ |
-| `<根>/tools/run-examples.sh` | 見本を回して、道具が動くかを確かめる | 穴のある仕様で反例・直した仕様で合格・Lean の build |
-| `<根>/templates/` | 雛形（`tla/Spec.tla`・`Spec.cfg`、`lean/`、`report.md`） | new-workdir.sh が写す |
-| `<根>/examples/lane-fencing/` | 見本（ロックとフェンシングトークン） | 仕様の書き方・反例の読み方の手本 |
+| `<root>/tools/new-workdir.sh [<where>]` | Create a work folder and copy the templates. Prints the path | Default: under `$TMPDIR`. Refuses inside any git repository |
+| `<root>/tools/tlc.sh <work folder> <spec.tla> [<cfg>]` | Run TLC in Docker | Mounts only the work folder, network off. Refuses while another TLC run or heavy check is in progress. Output in `out/` |
+| `<root>/tools/lean.sh <Lean folder> [build \| exe <name> \| clean]` | Run `lake build` / `lake exe` | Container by default (needs only Docker). `FCH_LEAN=local` uses a local elan, pinned to `lean-toolchain` |
+| `<root>/tools/run-examples.sh` | Run the example to confirm the tools work | Flawed spec gives a counterexample, fixed spec passes, Lean proofs build |
+| `<root>/templates/` | Templates: `tla/Spec.tla` and `Spec.cfg`, `lean/`, `report.md` | Copied by new-workdir.sh |
+| `<root>/examples/lane-fencing/` | Example: a lock with fencing tokens, with a finished report (`report.md`) | Model for writing specs, reading traces, and explaining results |
 
-## 手順
+## Steps
 
-### 0. 使う場面かを判じる
+### 0. Decide whether formal methods fit
 
-対象の物を、次の表のどれかに当てる。表の「確かめ方」が形式手法でない物には、形式手法を使わない。
+Place each thing to check in one row of this table. Use formal methods only where the table says so.
 
-| 物 | 例 | 確かめ方 |
+| Thing | Examples | How to check it |
 |---|---|---|
-| 変わりにくい並行のコア | ロック、OS のプロセス、記録の追記と読み直し、答えの受け渡し、上限、起こし直し、フェンシングトークン | **TLA+ の仕様1本**。同じ性質をプロパティテストでも毎回確かめる |
-| 純粋な決め（入出力が無く、入力から答えが1つに決まる計算）のうち、**段階を2つ続けて中身が変わらなかった物だけ** | 次の状態を決める関数、上限に当たったかの判定、古いフェンシングトークンを拒む判定、差分から検査を選ぶ関数 | **Lean** |
-| 変わりやすい物 | 並び、判定の中身、文、画面 | 形式手法を使わない。プロパティテスト（rapid など）と通しの筋書き |
-| 外との境い目 | git、GitHub、OS、CLI | 形式手法を使わない。本物を動かす試し |
+| Stable concurrent core | Locks, OS processes, append-and-replay records, handing over answers, limits, restarts, fencing tokens | **One TLA+ spec.** Check the same properties with property-based tests on every run too |
+| Pure decision (no input or output; the answer is fixed by the arguments) that **did not change across two successive stages** | The function that picks the next state, "has the limit been reached", "reject a stale fencing token", picking checks from a diff | **Lean** |
+| Fast-changing code | Ordering, the contents of checks, text, screens | No formal methods. Property-based tests (rapid and similar) and end-to-end scenarios |
+| Boundary with the outside world | git, GitHub, the OS, CLIs | No formal methods. Tests that run the real thing |
 
-- 当たる物が無ければ、ここで終える。代わりに、表の確かめ方を示す:
-  - 変わりやすい物: プロパティテストの書き方（生成する入力・当てる性質・見つかった反例を固定の例として残す形）を、対象の言語の道具（Go なら rapid）で示す。
-  - 外との境い目: 本物を動かす試し（使い捨ての git のリポジトリ・本物の CLI・本物のプロセスで、落ちる・遅れる・断られる場合を起こす）の筋書きを示す。
-- 判じた訳（どの物を表のどこに当てたか、なぜか）を、報告の 0 に必ず書く。
-- **直しのたびの証明には使わない。** 直しのたびに仕様を足すと、仕様と証明が膨らみ、直しより守りの手入れが重くなる。仕様は並行のコアに1本。対象にすでに仕様があれば、新しく書かずにその1本を写して使う。
+- If nothing fits, stop here and point to the right check instead:
+  - Fast-changing code: show how to write a property-based test in the target's language (rapid for Go): the generated inputs, the property, and how a found counterexample is kept as a fixed example.
+  - Boundary with the outside world: outline a real-run test (a throwaway git repository, the real CLI, real processes) that makes things fail, run late, or get refused.
+- Write down why each thing went into its row. This goes into the report.
+- **Do not use formal methods as a proof for each fix.** Adding a spec per fix makes specs and proofs pile up until maintaining them costs more than the fixes. Keep one spec for the concurrent core. If the target already has one, copy that spec instead of writing a new one.
 
-### 1. 作業フォルダを対象の外に作る
+### 1. Create the work folder outside the target
 
 ```sh
-W="$(<根>/tools/new-workdir.sh)"          # $TMPDIR の下に作る
-W="$(<根>/tools/new-workdir.sh <場所>)"   # 利用者が場所を指すとき（git のリポジトリの外）
+W="$(<root>/tools/new-workdir.sh)"           # under $TMPDIR
+W="$(<root>/tools/new-workdir.sh <where>)"   # where the user points (outside any git repository)
 ```
 
-- 作業フォルダの形: `tla/`（仕様と cfg、TLC の出力は `out/`）、`lean/`、`repro/`（実物のコードの写し）、`report.md`。
-- 対象のリポジトリの中・その worktree の中には作らない。道具も git の中では断る。
+- Layout: `tla/` (spec and cfg), `lean/`, `repro/` (a copy of the real code), `out/` (checker output), `report.md`.
+- Never inside the target repository or one of its worktrees. The tools refuse that too.
 
-### 2. 守るべき性質を書き出す
+### 2. Write down the properties to keep
 
-- 正本（設計書・契約・決定の記録）とコードの両方から書き出す。出どころ（正本の節・コードの関数の名前）を性質ごとに残す。
-- 安全（悪いことが起きない）と活性（良いことがいずれ起きる）に分ける。例:
+- Take them from both the source of truth (design documents, contracts, decision records) and the code. Note where each one comes from (document section, function name).
+- Split them into safety (nothing bad happens) and liveness (something good eventually happens):
 
-| 種類 | 例 |
+| Kind | Examples |
 |---|---|
-| 安全 | 同じものを二重に動かさない（1つのレーンで生きている実行は多くて1つ）。記録を失わない（どの順で落ちても、読み直すと同じ状態になる）。古いフェンシングトークンの書き込みを受けない。上限を越えない |
-| 活性 | 人が何もしなくても、有限の歩数で、終わるか人に知らせる。人の答えは次の試行に入る |
+| Safety | Nothing runs twice (at most one live run per lane). No record is lost (whatever order crashes happen in, replaying gives the same state). No write with a stale fencing token is accepted. No limit is exceeded |
+| Liveness | With no action from a person, every lane ends or tells a person within a finite number of steps. A person's answer reaches the next attempt |
 
-- **「人はいずれ答える」のような前提は置かない。** 人の答えは「起きてもよい」動作にし、公平性を付けない。終わりは「済んだ」か「人に知らせて待っている」で数える。
-- 置いた仮定（例: 1行の追記は丸ごと入るか入らないか）は、仕様の冒頭と報告に書く。
+- **Do not assume "a person will answer eventually."** Model a person's answer as an action that may happen, with no fairness. Count "finished" or "told a person and waiting" as an ending.
+- Write every assumption you make (for example "one appended line is written whole or not at all") at the top of the spec and in the report.
 
-### 3. TLA+ で仕様を書き、TLC で全状態を検査する
+### 3. Write a TLA+ spec and model-check every state with TLC
 
-1. `tla/Spec.tla` を書き換える（ファイル名を変えたら cfg も合わせる）。冒頭に、写している物とコードの名前を並べる。落ちる・起こし直す・リースが切れる・二重に届く、を動作として入れる。
-2. cfg の定数を**小さく**始める（実行2つ・上限1〜2）。
-3. 回す: `<根>/tools/tlc.sh "$W" tla/Spec.tla`。終了コード 0 は合格、10 は反例か検査の失敗。
-4. 通ったら、定数を1つずつ上げる。状態の数が急に増えたら、そこで止めて範囲を報告する。
-5. 行き止まり（Deadlock）は消さずに読む。黙って止まる穴であることが多い。全部が終わった後の止まりだけを、`UNCHANGED vars` の動作で許す。
+1. Rewrite `tla/Spec.tla` (rename the cfg to match if you rename the spec). At the top, list what it models next to the code names. Model crashing, restarting, lease expiry and duplicate delivery as actions.
+2. Start the cfg with **small** constants (two runs, limits of 1 or 2).
+3. Run: `<root>/tools/tlc.sh "$W" tla/Spec.tla`. Exit code 0 means passed; 10 means a counterexample or a failed check.
+4. When it passes, raise one constant at a time. Stop when the number of states jumps, and report the range you reached.
+5. Read a deadlock instead of silencing it. A deadlock is often a "stops silently" bug. Allow stopping only after all work is done, with an `UNCHANGED vars` action.
 
-報告に書く物: 定数、状態の数（`distinct states`）、深さ。反例は `out/` の全文から、動作の名前の並び（トレース）として残す。
+Record the constants, the number of distinct states, and the depth. Keep each counterexample from the full output in `out/` as its sequence of action names (the trace).
 
-### 4. Lean は線引きに当たる純粋な決めだけ
+### 4. Use Lean only for pure decisions that fit the scope table
 
-1. 決めの関数を、対象のコードと同じ意味で `lean/Hunt/Basic.lean` に写す。上に対象の関数の名前を書く。**対象のコードが正本**。Lean を正本にして手で写し返さない。
-2. 性質を `theorem` にして `lean/Hunt/Props.lean` に置く。決めと定理を分けておくと、証明が通らない間も反例探し（`Main.lean` は決めだけを読む）を回せる。
-3. 証明できないときは、`lean/Main.lean` で小さな入力を全部作って性質を当て、反例を探す（`lake exe hunt`）。見つけた反例は `example : property … = false := by decide` で残す。
-4. 回す: `<根>/tools/lean.sh "$W/lean" build`、`<根>/tools/lean.sh "$W/lean" exe hunt`。
-5. 証明できた定理の例（入力と答え）は、対象のテストで再生して照らす案として持ち帰る。
+1. Restate the decision in `lean/Hunt/Basic.lean`, with the same meaning as the target's code, and name the target function above it. **The target's code is the source of truth.** Do not treat Lean as the source and port it back by hand.
+2. State each property as a `theorem` in `lean/Hunt/Props.lean`. With decisions and theorems apart, the search still runs while a proof is broken (`Main.lean` imports only the decisions).
+3. When a proof does not go through, search small inputs exhaustively for a counterexample in `lean/Main.lean` (`lake exe hunt`). Keep a counterexample as `example : property … = false := by decide`.
+4. Run: `<root>/tools/lean.sh "$W/lean" build`, then `<root>/tools/lean.sh "$W/lean" exe hunt`.
+5. Propose replaying the proved cases (inputs and answers) in the target's tests.
 
-### 5. 反例を実物で確かめる
+### 5. Reproduce counterexamples on the real code
 
-- 対象のコードを `repro/` に写す（`git -C <対象> archive <コミット> | tar -x -C repro/`、`git clone <対象> repro/<名前>`、ファイルを写す、のどれか）。写しの上で試験を足して回す（Go なら写しの中で `-overlay` を使ってもよい）。
-- `git worktree add` は使わない。対象の `.git` の中に管理の情報を書くので、「対象には書かない」を破る。
-- 反例の並びを、そのまま試験にする（Go なら `go test`。並行なら、順番を決めて動かす）。
-- 結果を3つに分ける: **起きる**（試験が落ちる）／**起きない**（どこで防いでいるかを書く）／**確かめられない**（訳を書く）。
-- 正本の穴か、実装の穴かを分ける:
+- Copy the target's code into `repro/` with `git -C <target> archive <commit> | tar -x -C repro/`, `git clone <target> repro/<name>`, or a plain file copy. Add tests to the copy and run them there (for Go, `-overlay` inside the copy is fine).
+- Do not use `git worktree add`. It writes into the target's `.git`.
+- Turn the trace into a test step by step (Go: `go test`; for concurrency, force the order).
+- Sort the result into **happens** (the test fails), **does not happen** (say what prevents it), or **cannot be checked** (say why).
+- Sort the gap:
 
-| 正本（設計書・契約）では | 実物では | 分け方 |
+| In the design (source of truth) | In the real code | Gap |
 |---|---|---|
-| 起きる | 起きる | 正本の穴（実装は正本どおり） |
-| 起きる | 起きない | 正本の穴（実装が黙って防いでいる。正本に書き足す） |
-| 起きない | 起きる | 実装の穴 |
+| Happens | Happens | Design gap (the code follows the design) |
+| Happens | Does not happen | Design gap (the code silently prevents it; add it to the design) |
+| Does not happen | Happens | Implementation gap |
 
-### 6. 持ち帰る物を書く
+### 6. Propose what to take back
 
-- 再現できた反例は、対象のプロパティテスト（Go なら rapid）として持ち帰る案を書く: 生成する入力、当てる性質、反例の並びを固定の例として足す形。
-- 仕様を対象に足すのは、**並行のコアの仕様（1本）を直すときだけ**。新しい仕様は足さない。Lean も、線引きに当たる関数だけ。
-- 対象のリポジトリへ移すのは、利用者が決める。このスキルは案までを出す。
+- For each reproduced counterexample, propose a property-based test in the target (rapid for Go): the generated inputs, the property, and the trace kept as a fixed example.
+- Propose a spec change in the target **only to fix its one concurrent-core spec**. Never add a new spec. Lean only for functions that fit the scope table.
+- The user decides what goes into the target. This skill stops at proposals.
 
-### 7. 報告
+### 7. Explain the results in plain words
 
-`report.md` の雛形に沿って書き、要点を返答にも載せる。中心は性質ごとの表:
+Write the report from `report.md`, **in the user's language** (a user who speaks Japanese gets Japanese). The reader owns the code but does not know formal methods. They want to know whether their core logic has a hole and how to fix it. Do not assume they know TLA+, Lean, or model checking. Explain the two kinds of check once near the top. A model checker tries every order of events for a small size, and a proof holds for every input.
 
-| 性質 | 結果 | 範囲 | 反例の並び（短く） | 正本の穴か実装の穴か | 実物での再現 |
-|---|---|---|---|---|---|
-| （性質の文） | 反例あり／出なかった／確かめられない | 定数・状態の数・深さ（Lean は「定理として通った」か入力の範囲） | 動作の名前の並び | 正本／実装 | 起きる／起きない／確かめられない |
+The report has this shape.
 
-- 「出なかった」は、その範囲で反例が無かったことだけを言う。証明とは書かない（Lean の定理として通った物だけ「証明した」と書く）。
-- 0 の判じた訳、仮定、直し方の案（1行ずつ）、残りも書く。
+1. **Conclusion first, in three lines or fewer.** Say whether there was a hole, in which property, and how sure the result is.
+   Follow it with "Does this apply to you": two to four yes/no questions the owner can answer about their own design, each pointing to the section with the hole.
+2. **One section per property**, with a heading that states the finding, such as "Writes with an old token can get in" instead of "Property 1". Each section has these parts.
 
-## 機械の負荷
+| Part | What to write |
+|---|---|
+| What was checked | The property in an ordinary sentence with no symbols ("a write from a run with an older token never gets in after a write with a newer token") |
+| Under which assumptions, over which range | The assumptions (for example "every attempt ends within its time limit"; "we do not assume a person answers") and the range checked (constants, number of states, depth). Say plainly that nothing is claimed outside the range |
+| If a counterexample was found | Tell the trace as a story, one numbered step per action, saying who did what and what happened. Name the step where the property broke, and which rule has the hole. Say whether it was reproduced on the real code |
+| If it was proved (Lean) | The line of the proof without formulas. Restate the theorem, then give the main steps and why each holds: what was split into cases, what the induction was over, which helper fact was used. Say which assumptions the proof relies on, and that it covers the copy in Lean, not the real code |
+| If no counterexample was found (TLA+) | What "every state was checked and none broke it" means, and its limit. It holds only within the small constants. Say whether the size is enough for the kind of bug in question. Never write "proved correct" |
+| If it was fixed | One paragraph, following the story of the counterexample, on why the fix blocks it |
+| How sure | One of: **proved** (Lean), **checked every state within the range** (TLC), **checked by tests** (rapid and similar), **cannot be checked** |
 
-- 重い検査は1本ずつ。TLC は、動いている TLC が無いときだけ流す（tlc.sh が `pgrep -f tlc2` で確かめて断る）。
-- 状態が爆発しないよう、小さな定数から。ワーカーは既定で1（`FCH_TLC_WORKERS`）、ヒープは 3g（`FCH_TLC_HEAP`）。
-- Lean のコンテナの初回は、版の取り込みに時間がかかる。手元に elan があれば手元を使う。
+3. **What to confirm on the real code before trusting the result.** List the model's assumptions as checks the owner can run or turn into tests, such as "a write lands whole or not at all".
+4. **Proposals, and what was not checked**, as in the template.
 
-## してはいけないこと
+The writing rules below come from a guide on clear documents. Use `/lucidoc:clear-document-writing` if it is installed.
 
-- 対象のリポジトリ・その worktree に書く（仕様・試験・出力のどれも）。
-- 直しのたびに仕様や定理を足す。変わりやすい物・外との境い目に形式手法を使う。
-- 「人はいずれ答える」を仮定する。活性の性質に、人の動作の公平性を付ける。
-- 範囲を書かずに「反例なし」と書く。
+- Put the point first: the conclusion at the top, and the main sentence at the start of each paragraph. One paragraph, one point.
+- Numbers and names go in tables; stories go in paragraphs.
+- Keep symbols and TLA+ or Lean syntax out of the body. If you must show them, put them in a collapsed `<details>` block.
+- Explain a technical term in a few words where it first appears, then keep using the same term.
+- Do not leave out what was not checked. Say why, and what was used instead.
+
+### 8. Check the explanation against the evidence
+
+1. Compare the explanation with the spec, the theorems, and the traces. Look for three kinds of overclaiming: claims beyond the checked range, dropped assumptions, and "proved" where only a bounded check was done.
+2. When you can start subagents, give the explanation alone to a fresh reader subagent that has no background (use `/lucidoc:doc-review-fix` if it is installed). Ask:
+   - Q1: Who is this for, and what is it for?
+   - Q2: Can the reader decide whether their code has a hole and what to fix? If not, what is missing?
+   - Q3: Which parts are vague or could be read two ways?
+   - Q4: What could be skipped without loss?
+   - And: restate, in your own words, what was checked and what was not.
+3. Where the restatement differs from the evidence, fix the explanation and check again with a fresh reader. Stop when no critical or major problem remains (critical: the reader cannot reach the goal or is misinformed; major: they can, but only with much more effort).
+
+## Machine load
+
+- Heavy checks run one at a time. TLC runs only when no other TLC run is in progress (tlc.sh checks and refuses).
+- Start with small constants so the state space does not explode. One worker by default (`FCH_TLC_WORKERS`), 3g heap (`FCH_TLC_HEAP`).
+- The first Lean container build downloads Lean and takes a while. Later runs reuse the image and the build outputs (`.lake`) in the work folder.
+
+## Do not
+
+- Write to the target repository or its worktrees (specs, tests, output, anything).
+- Add specs or theorems for each fix. Use formal methods on fast-changing code or outside-world boundaries.
+- Assume "a person will answer eventually." Put fairness on a person's actions in a liveness property.
+- Write "no counterexample" without the range. Write "proved" for a bounded check.

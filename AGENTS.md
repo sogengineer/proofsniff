@@ -1,31 +1,34 @@
-# このリポジトリの決まり
+# Rules for this repository
 
-人もエージェントも、このリポジトリで書くときは、この決まりに従います。
+People and agents follow these rules when they change this repository.
 
-## 言葉
+## Language
 
-- 返答・文書・コミット・PR の本文は日本語で書きます。コードの識別子は英語です。
-- 共有されうる物として書きます。チケットの番号・内部のパス・実測の数を載せず、構造だけを書きます。
+- English is the source for README.md, SKILL.md, AGENTS.md, the templates, and the example report. Japanese versions (`*.ja.md`) are translations of the English source; when the English changes, update the Japanese in the same change.
+- Commit messages are in Japanese. Identifiers in code are in English.
+- Write as if the documents will be shared: no ticket numbers, internal paths, or names of private repositories. Describe the shape, not the specifics.
+- The skill's reports to users are written in the user's language.
 
-## スキルの決まり（変えるときはオーナーに聞く）
+## Rules of the skill (ask the owner before changing them)
 
-- **対象のリポジトリには書かない。** 形式手法は、対象の外の作業フォルダで使います。道具は、git のリポジトリの中の作業フォルダを断ります。この決まりを緩める変更はしません。
-- **使う場面の線引きを守る。** 変わりにくい並行のコアは TLA+、段階を2つ続けて変わらなかった純粋な決めだけ Lean、変わりやすい物と外との境い目には形式手法を使わない。表は SKILL.md と README.md の2か所にあるので、変えるときは両方を同じ変更で直します。
-- **直しのたびに仕様を足さない。** 仕様は並行のコアに1本です。
-- **「人はいずれ答える」を仮定しない。** 雛形と見本も、人の動作に公平性を付けません。
+- **Never write to the target repository.** Formal methods run in a work folder outside it. The tools refuse a work folder inside any git repository. Do not loosen this.
+- **Keep the scope table.** Stable concurrent cores get TLA+; only pure decisions that did not change across two successive stages get Lean; fast-changing code and outside-world boundaries get no formal methods. The table appears in SKILL.md and README.md (and README.ja.md); change them together.
+- **No new spec per fix.** One spec for the concurrent core.
+- **Never assume "a person will answer eventually."** The templates and the example put no fairness on a person's actions.
+- **Explain in plain words, without overclaiming.** Reports state the assumptions and the range, and say "proved" only for a Lean theorem.
 
-## 道具と版
+## Tools and versions
 
-- コンテナの土台は digest で、取り込む物は版と sha256 で固定します。版を上げるときは、値を同じ変更で書き換えます。（今の例外: Lean のコンテナが取り込む Lean 本体と Debian の包みは、版だけで sha256 はまだ固定していません。README の「要るもの」に書いてあります）
-- 道具は作業フォルダの外に書きません（コンテナにつなぐのは作業フォルダだけ。ネットワークは切ります）。
-- 重い検査は1本ずつ流します。TLC は、動いている TLC が無いときだけ流します。
+- Container bases are pinned by digest, and what they download by version and checksum. When upgrading, change the values in the same commit. (Current exception: in the Lean image, Lean itself and the base image's packages are pinned by version only. README.md says so.)
+- The tools write only inside the work folder (containers mount only the work folder, with the network off).
+- Heavy checks run one at a time. TLC runs only when no other TLC run is in progress.
 
-## 変えたら確かめること
+## Check after a change
 
-- 見本を回して、期待どおりかを確かめます: `plugins/formal-counterexample-hunt/tools/run-examples.sh`（穴のある仕様で反例、直した仕様で合格、Lean の build が通る）。
-- 雛形を変えたら、`new-workdir.sh` で作業フォルダを作り、`tlc.sh` と `lean.sh` で雛形のまま回ることを確かめます。
-- 版を上げたら、`plugins/formal-counterexample-hunt/.claude-plugin/plugin.json` の version を上げます。
+- Run the example: `plugins/formal-counterexample-hunt/tools/run-examples.sh` (the flawed spec gives a counterexample, the fixed spec passes, the Lean proofs build).
+- After changing a template, create a work folder with `new-workdir.sh` and confirm that `tlc.sh` and `lean.sh` run the template as is.
+- When releasing, raise the version in `plugins/formal-counterexample-hunt/.claude-plugin/plugin.json` and `.claude-plugin/marketplace.json`.
 
-## 入れないもの
+## Never include
 
-- 勤め先や取引先のリポジトリの中身・名前・設計は入れません。見本は一般の題材で書きます。
+- Code, names, or designs from an employer's or a client's repositories. Examples use general subjects.

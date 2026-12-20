@@ -1,28 +1,30 @@
 #!/usr/bin/env bash
-# 使い方: new-workdir.sh [<作る場所>]
+# Usage: new-workdir.sh [<where>]
 #
-# 反例探しの作業フォルダを、対象のリポジトリの外に作り、雛形（TLA+・Lean・報告）を写す。作ったフォルダを標準出力に出す。
-# 場所を省くと、$TMPDIR の下に新しく作る。場所（か $TMPDIR）が git のリポジトリの中なら、作る前に断る。
-# 空でないフォルダには写さない。
+# Creates a work folder outside the target repository and copies the templates (TLA+, Lean, report)
+# into it. Prints the folder's path.
+# Without an argument, a new folder is created under $TMPDIR. Refuses before creating anything if the
+# location (or $TMPDIR) is inside a git repository. Never copies into a non-empty folder.
 #
-# 作業フォルダの形:
-#   tla/      仕様（Spec.tla）と cfg。TLC の出力は out/ に出る
-#   lean/     Lean のプロジェクト（純粋な決めを当てるときだけ使う）
-#   repro/    対象のコードの写し（反例を実物で確かめるとき。対象のリポジトリには書かない）
-#   report.md 報告の雛形
+# Layout:
+#   tla/      the spec (Spec.tla) and cfg
+#   lean/     a Lean project (only for pure decision functions)
+#   repro/    a copy of the target's code, to reproduce counterexamples (never the target itself)
+#   out/      checker output
+#   report.md the report template
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 . "$here/_common.sh"
 templates="$(cd "$here/../templates" && pwd)"
 
-[ $# -le 1 ] || fch_die "使い方: new-workdir.sh [<作る場所>]" 64
+[ $# -le 1 ] || fch_die "usage: new-workdir.sh [<where>]" 64
 if [ $# -eq 1 ]; then
   dest="$1"
   if [ -e "$dest" ] && [ -n "$(ls -A "$dest" 2>/dev/null)" ]; then
-    fch_die "空でないフォルダには写さない: $dest" 64
+    fch_die "refusing to copy into a non-empty folder: $dest" 64
   fi
   parent="$(dirname "$dest")"
-  [ -d "$parent" ] || fch_die "置き場の親が無い: $parent" 64
+  [ -d "$parent" ] || fch_die "parent folder not found: $parent" 64
   fch_require_outside_git "$parent"
   mkdir -p "$dest"
 else

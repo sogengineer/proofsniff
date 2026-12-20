@@ -1,26 +1,29 @@
 ---- MODULE LaneFixed ----
-\* 見本（直した方）: LaneBroken.tla と同じ題材。違いは Write と Rejected だけ。
-\* 直し: 記録の側が、受けた最大の番号より古い番号の書き込みを拒む。拒まれた実行は止まる。
-\* ロックだけでは足りない（リースは持ち主が知らないうちに切れる）ので、守りは記録の側の番号の検査に置く。
-\* 守るべき性質（安全）: 記録から見て、1つのレーンで生きている実行は多くて1つ。
-\*   ロックとリースだけでは、持ち主のつもりで動いている実行（pc = "run"）は2つになりうる（リースが切れた後に
-\*   別の実行が取る）。だから性質は記録の側で言う: 新しい番号の実行が書いた後に、古い番号の実行の書き込みは入らない
-\*   （NoStaleWrite）。持ち主のつもりの実行が多くて1つ、という性質（BeliefOne）は、直した方でも破れる（試すと反例が出る）。
-\* 守るべき性質（活性）: どの実行も、有限の歩数で終わる（書き終える・上限で諦める・拒まれて止まる）。
+\* Example (the fixed version): the same subject as LaneBroken.tla. Only Write and Rejected differ.
+\* The fix: the record rejects a write whose token is older than the highest token it has accepted.
+\* A rejected run stops. The lock alone is not enough (the lease can expire without the holder noticing),
+\* so the guard sits on the record's side, in the token check.
+\* Safety property: as seen by the record, at most one run is live in a lane.
+\*   A lock with a lease cannot give "at most one run believes it holds the lock" (pc = "run"): after the
+\*   lease expires another run takes it. So the property is stated on the record's side: once a run with a
+\*   newer token has written, no write from a run with an older token gets in (NoStaleWrite).
+\*   "At most one run believes it holds the lock" (BeliefOne) is violated even in the fixed version.
+\* Liveness property: every run finishes in a finite number of steps (done writing, gave up at the limit,
+\*   or stopped after a rejection).
 EXTENDS Naturals, Sequences, FiniteSets
 
-CONSTANTS Procs,    \* 実行の候補（例: {"a", "b"}）
-          MaxTok,   \* 配る番号の上限（状態を有限にする）
-          MaxLog    \* 記録の行の上限（状態を有限にする）
+CONSTANTS Procs,    \* the runs (for example {"a", "b"})
+          MaxTok,   \* how many tokens are handed out (keeps the state space finite)
+          MaxLog    \* how many lines the record can hold (keeps the state space finite)
 
 NoProc == "none"
 
-VARIABLES lock,     \* ロックの持ち主。NoProc なら空き
-          tok,      \* 最後に配った番号
-          pc,       \* 実行ごとの居場所: "idle" 待ち / "run" 持ち主のつもりで動いている / "done" 終わった
-          held,     \* 実行が持っている番号（0 は持っていない）
-          stored,   \* 記録が受けた最大の番号
-          log       \* 記録の行（受けた書き込み）の並び
+VARIABLES lock,     \* who holds the lock; NoProc when free
+          tok,      \* the last token handed out
+          pc,       \* where each run is: "idle" waiting / "run" working as the believed holder / "done" finished
+          held,     \* the token each run holds (0 = none)
+          stored,   \* the highest token the record has accepted
+          log       \* the record: the accepted writes, in order
 
 vars == <<lock, tok, pc, held, stored, log>>
 
@@ -41,7 +44,7 @@ Init ==
   /\ stored = 0
   /\ log = <<>>
 
-\* ロックが空いていれば取り、新しい番号をもらう
+\* Take the lock if it is free, and get a new token
 Acquire(p) ==
   /\ pc[p] = "idle"
   /\ lock = NoProc
@@ -52,20 +55,20 @@ Acquire(p) ==
   /\ pc' = [pc EXCEPT ![p] = "run"]
   /\ UNCHANGED <<stored, log>>
 
-\* 番号を配り切った（上限）。待っている実行は諦めて終わる
+\* All tokens are handed out (the limit). A waiting run gives up and finishes
 GiveUp(p) ==
   /\ pc[p] = "idle"
   /\ tok = MaxTok
   /\ pc' = [pc EXCEPT ![p] = "done"]
   /\ UNCHANGED <<lock, tok, held, stored, log>>
 
-\* リースが切れる。持ち主には知らされない
+\* The lease expires. The holder is not told
 Expire ==
   /\ lock # NoProc
   /\ lock' = NoProc
   /\ UNCHANGED <<tok, pc, held, stored, log>>
 
-\* 書き込む。直し: 記録の側が、受けた最大の番号以上のときだけ受ける
+\* Write. The fix: the record accepts only a token at least as new as the highest it has accepted
 Write(p) ==
   /\ pc[p] = "run"
   /\ held[p] >= stored
@@ -74,7 +77,7 @@ Write(p) ==
   /\ stored' = IF held[p] > stored THEN held[p] ELSE stored
   /\ UNCHANGED <<lock, tok, pc, held>>
 
-\* 古い番号で書こうとして拒まれた。実行は止まる
+\* The write was rejected because the token is old. The run stops
 Rejected(p) ==
   /\ pc[p] = "run"
   /\ held[p] < stored
@@ -82,14 +85,14 @@ Rejected(p) ==
   /\ lock' = IF lock = p THEN NoProc ELSE lock
   /\ UNCHANGED <<tok, held, stored, log>>
 
-\* 書き終えて、持っていればロックを返す
+\* Finish writing, and release the lock if still held
 Finish(p) ==
   /\ pc[p] = "run"
   /\ pc' = [pc EXCEPT ![p] = "done"]
   /\ lock' = IF lock = p THEN NoProc ELSE lock
   /\ UNCHANGED <<tok, held, stored, log>>
 
-\* 全部が終わった後は、そのまま止まる（行き止まりとして報告させない）
+\* Once everyone is done, stay put (so this is not reported as a deadlock)
 Done ==
   /\ \A p \in Procs : pc[p] = "done"
   /\ UNCHANGED vars
@@ -101,14 +104,16 @@ Next ==
 
 Spec == Init /\ [][Next]_vars /\ WF_vars(Next)
 
-\* 安全: 新しい番号の実行が書いた後に、古い番号の実行の書き込みは入らない（記録から見て生きている実行は多くて1つ）
+\* Safety: once a run with a newer token has written, no write from a run with an older token gets in
+\* (as seen by the record, at most one run is live)
 NoStaleWrite ==
   \A i, j \in 1..Len(log) : i < j => log[i].tok <= log[j].tok
 
-\* 参考（cfg には入れない）: 持ち主のつもりで動いている実行は多くて1つ。リースが持ち主の知らないうちに切れるので、
-\* 直した方でも破れる。守りをロックではなく記録の側に置く訳
+\* For reference (not in the cfg): at most one run believes it holds the lock. Violated even in the fixed
+\* version, because the lease can expire without the holder noticing. This is why the guard sits on the
+\* record's side rather than in the lock.
 BeliefOne == Cardinality({p \in Procs : pc[p] = "run"}) <= 1
 
-\* 活性: どの実行も、有限の歩数で終わる
+\* Liveness: every run finishes in a finite number of steps
 AllEnd == <>(\A p \in Procs : pc[p] = "done")
 ====

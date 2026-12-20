@@ -1,9 +1,9 @@
 import Hunt.Basic
 
-/-! 性質の定理。決め（`Hunt/Basic.lean`）とは別に置く。証明が通らない間も `lake exe hunt` は回る。 -/
+/-! Theorems about the decision. Kept apart from `Hunt/Basic.lean`, so `lake exe hunt` still runs while a proof is broken. -/
 namespace Hunt
 
-/-- 性質（例）: 上限に当たっていなければ、もう1回使っても上限を越えない -/
+/-- Property (sample): if the limit has not been reached, one more use does not go past it -/
 theorem not_at_limit_next (used limit : Nat) (h : atLimit used limit = false) :
     used + 1 ≤ limit := by
   simp [atLimit] at h
