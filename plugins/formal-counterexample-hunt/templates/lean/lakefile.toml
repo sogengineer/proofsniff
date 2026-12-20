@@ -1,0 +1,9 @@
+name = "hunt"
+defaultTargets = ["Hunt", "hunt"]
+
+[[lean_lib]]
+name = "Hunt"
+
+[[lean_exe]]
+name = "hunt"
+root = "Main"

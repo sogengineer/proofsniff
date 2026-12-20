@@ -1,0 +1,7 @@
+.lake/
+lake-manifest.json
+out/
+*_TTrace_*.tla
+*_TTrace_*.bin
+states/
+.DS_Store

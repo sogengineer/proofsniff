@@ -1,0 +1,9 @@
+name = "fence"
+defaultTargets = ["Fence", "fence"]
+
+[[lean_lib]]
+name = "Fence"
+
+[[lean_exe]]
+name = "fence"
+root = "Main"

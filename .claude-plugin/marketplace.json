@@ -1,0 +1,21 @@
+{
+  "name": "formal-counterexample-hunt",
+  "owner": {
+    "name": "sogengineer",
+    "email": "sogen0921@icloud.com"
+  },
+  "description": "形式手法（TLA+ と Lean 4）で、対象のリポジトリの外の作業フォルダから反例を炙り出すスキルのマーケットプレイス。",
+  "plugins": [
+    {
+      "name": "formal-counterexample-hunt",
+      "source": "./plugins/formal-counterexample-hunt",
+      "description": "使う場面かを先に判じ、変わりにくい並行のコアは TLA+（TLC をコンテナで）、変わりにくい純粋な決めは Lean 4 で反例を探し、実物のコードで再現を確かめて、プロパティテストとして持ち帰る案までを出すスキル。",
+      "tags": [
+        "formal-methods",
+        "tla-plus",
+        "lean4",
+        "counterexample"
+      ]
+    }
+  ]
+}

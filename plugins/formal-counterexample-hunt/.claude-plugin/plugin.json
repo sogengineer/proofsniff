@@ -1,0 +1,12 @@
+{
+  "name": "formal-counterexample-hunt",
+  "version": "0.1.0",
+  "description": "形式手法を対象のリポジトリの外の作業フォルダで使い、反例を炙り出すスキル。変わりにくい並行のコア（ロック・プロセス・記録の追記と読み直し・答えの受け渡し・上限・起こし直し・フェンシングトークン）は TLA+ の仕様を TLC で全状態の検査にかけ、変わりにくい純粋な決めは Lean 4 で定理にして反例を探す。変わりやすい物と外との境い目には形式手法を使わず、プロパティテストと本物を動かす試しを勧める。対象のリポジトリには書かない。",
+  "author": {
+    "name": "sogengineer",
+    "email": "sogen0921@icloud.com"
+  },
+  "homepage": "https://github.com/sogengineer/formal-counterexample-hunt",
+  "repository": "https://github.com/sogengineer/formal-counterexample-hunt",
+  "keywords": ["formal-methods", "tla-plus", "tlc", "lean4", "counterexample", "property-based-testing"]
+}
