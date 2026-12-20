@@ -71,3 +71,11 @@ ln -s ~/src/proofsniff/plugins/proofsniff/skills/proofsniff ~/.codex/skills/proo
 # Run the example (needs Docker)
 plugins/proofsniff/tools/run-examples.sh
 ```
+
+## Why I built it
+
+I run a system where AI agents keep fixing my own code while no one watches. The code they fix is the core that runs concurrent processes, takes locks, and handles restarts. The tests passed, but the system still stopped in ways nobody expected. Again and again, the cause was a rare ordering.
+
+A model check found those orderings in seconds. The checker prints a long list of states, though, and reading that list or a proof took me longer than fixing the bug. Most people who own code like this will never learn TLA+ or Lean.
+
+So I built a tool that hands the formal work to AI and tells you in plain words what was proved and what broke. I don't want formal methods to stay a tool for specialists. I want any team with a concurrent core to get these answers without hiring a specialist.
