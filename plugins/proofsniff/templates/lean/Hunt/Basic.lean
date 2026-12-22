@@ -3,8 +3,10 @@ Template: copy one "pure decision" of the target here (a function with no input 
 is fixed by its arguments). As it stands, `lake build` succeeds (sample subject: has a limit been reached).
 
 Rules (SKILL.md, step 4):
-* Copy only functions that fall under "pure decision" in the scope table and did not change across two
-  successive stages
+* Copy only functions that fall under the Lean row of the scope table: a pure decision that did not change
+  across the last two releases, with inputs that have no upper bound
+* Where the types differ from the target's (`Nat` has no upper bound and no negative values; the target's
+  integers overflow and may be signed), write the difference here as an assumption
 * The target's code (Go or other) is the source of truth. Lean restates the same decision and proves
   properties of it. Do not treat Lean as the source and port it back by hand
 * Above each copied function, name the target function it restates

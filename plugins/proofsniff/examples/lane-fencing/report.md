@@ -34,7 +34,7 @@ The fix for both is the same. Keep the highest accepted token next to the data, 
 
 The subject is a lane, which is one stream of work that must have at most one live run. Each run takes a lock and gets a fencing token. A fencing token is a number that goes up by one every time the lock is handed out. The lock is a lease, so it can expire without the holder noticing, for example while the holder is paused. A shared store keeps the runs' writes.
 
-The lock, its expiry, and the writes are concurrent, so they were checked with the model checker. The store's decision to accept or reject a token is a small function whose answer depends only on its inputs, so it was proved in Lean.
+The lock, its expiry, and the writes are concurrent, so they were checked with the model checker. The store's decision to accept or reject a token is a small function whose answer depends only on its inputs, and it must hold for any number of writes and any token, so it was proved in Lean.
 
 ## Without a token check, an expired run's write gets in after a newer run's write
 

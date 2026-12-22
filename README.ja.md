@@ -34,16 +34,20 @@ sequenceDiagram
 
 ```mermaid
 flowchart LR
-    Q{"変わりにくい<br/>並行に動く<br/>中心の部分か<br/>純粋な判定か"}
-    Q -- "いいえ" --> PT["プロパティ<br/>テストを使う"]
-    Q -- "はい" --> M["モデルにして<br/>全部の順序を<br/>確かめる<br/>（リポジトリの外）"]
-    M --> R["反例を<br/>コードの写しで<br/>再現する"]
+    Q1{"変わりにくい<br/>中心の部分で<br/>出来事の順序や<br/>途中の停止が<br/>効くか"}
+    Q2{"変わりにくい<br/>純粋な判定で<br/>入力に上限が<br/>ないか"}
+    Q1 -- "はい" --> M["TLA+<br/>モデルにして<br/>全部の順序を<br/>確かめる<br/>（リポジトリの外）"]
+    Q1 -- "いいえ" --> Q2
+    Q2 -- "はい" --> L["Lean<br/>全部の入力について<br/>証明する<br/>（リポジトリの外）"]
+    Q2 -- "いいえ" --> PT["テストを使う<br/>全入力・プロパティ<br/>テスト・実物"]
+    M --> R["結果を<br/>コードの写しで<br/>確かめる"]
+    L --> R
     R --> E["ふつうの言葉で<br/>説明する<br/>何が壊れたか<br/>なぜか<br/>どれだけ確かか"]
     classDef stop fill:#f6f8fa,stroke:#8c959f,color:#24292f
     classDef step fill:#ddf4ff,stroke:#0969da,color:#0a3069
     classDef out fill:#dafbe1,stroke:#1a7f37,color:#0f5323
     class PT stop
-    class M,R step
+    class M,L,R step
     class E out
 ```
 
