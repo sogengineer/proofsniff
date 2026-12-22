@@ -34,16 +34,20 @@ sequenceDiagram
 
 ```mermaid
 flowchart LR
-    Q{"Is this a stable<br/>core of concurrency<br/>or a pure decision?"}
-    Q -- "no" --> PT["Use property-based<br/>tests instead"]
-    Q -- "yes" --> M["Model it, then check<br/>every ordering<br/>(outside your repo)"]
-    M --> R["Replay each<br/>counterexample<br/>on a copy of your code"]
+    Q1{"Stable core where<br/>the order of events<br/>or a crash matters?"}
+    Q2{"Stable pure decision<br/>with inputs that have<br/>no upper bound?"}
+    Q1 -- "yes" --> M["TLA+: model it, then<br/>check every ordering<br/>(outside your repo)"]
+    Q1 -- "no" --> Q2
+    Q2 -- "yes" --> L["Lean: prove it<br/>for every input<br/>(outside your repo)"]
+    Q2 -- "no" --> PT["Use tests instead:<br/>every input, property-based,<br/>or on the real thing"]
+    M --> R["Check the result<br/>on a copy of your code"]
+    L --> R
     R --> E["Explain to you<br/>in plain words:<br/>what broke, why,<br/>how sure we are"]
     classDef stop fill:#f6f8fa,stroke:#8c959f,color:#24292f
     classDef step fill:#ddf4ff,stroke:#0969da,color:#0a3069
     classDef out fill:#dafbe1,stroke:#1a7f37,color:#0f5323
     class PT stop
-    class M,R step
+    class M,L,R step
     class E out
 ```
 
